@@ -117,3 +117,4 @@ public class ExpenseAuthorizationService {
         return expenseMapper.findByIdAndUserId(expenseId, loginUser.getUserId()).isPresent();
     }
 }
+
