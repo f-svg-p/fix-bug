@@ -49,7 +49,7 @@ public class ApprovalController {
     }
 
     @GetMapping("/{expenseId}")
-    @PreAuthorize("@expenseAuthorizationService.isRouteMember(#expenseId, authentication.principal)")
+    @PreAuthorize("@expenseAuthorizationService.canView(#expenseId, authentication.principal)")
     public String detail(
             @PathVariable Integer expenseId,
             @AuthenticationPrincipal LoginUser loginUser,
