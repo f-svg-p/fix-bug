@@ -76,8 +76,7 @@ public class ApprovalService {
 
     public Expense approve(Integer expenseId, LoginUser approver, Integer version, String comment) {
         Expense expense = requirePendingExpenseForApproval(expenseId, approver, version);
-
-        ApprovalRoute currentStep = requireCurrentStep(expense);
+        ApprovalRoute currentStep = requireCurrentStep(expense, approver);
         int maxStep = findMaxStep(expense.getApplicant().getDeptId());
 
         approvalHistoryRecorder.record(
@@ -98,7 +97,7 @@ public class ApprovalService {
     @Audited(action = AuditLogService.ACTION_EXPENSE_REJECT, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
     public Expense reject(Integer expenseId, LoginUser approver, Integer version, String comment) {
         Expense expense = requirePendingExpenseForApproval(expenseId, approver, version);
-        requireCurrentStep(expense);
+        requireCurrentStep(expense, approver);
         String normalized = normalizeComment(comment);
 
         if (normalized == null) {
@@ -132,10 +131,14 @@ public class ApprovalService {
         return expense;
     }
 
-    private ApprovalRoute requireCurrentStep(Expense expense) {
+    private ApprovalRoute requireCurrentStep(Expense expense, LoginUser approver) {
         Integer deptId = expense.getApplicant().getDeptId();
-        return approvalRouteMapper.findCurrentStep(deptId, expense.getExpenseId())
+        ApprovalRoute currentStep = approvalRouteMapper.findCurrentStep(deptId, expense.getExpenseId())
                 .orElseThrow(() -> new InvalidExpenseStateException(expense.getStatus(), "expense.operation.approve"));
+        if (!approver.getUserId().equals(currentStep.getApproverUserId())) {
+            throw new AccessDeniedException(messages.get("error.access.denied"));
+        }
+        return currentStep;
     }
 
     private int findMaxStep(Integer deptId) {
