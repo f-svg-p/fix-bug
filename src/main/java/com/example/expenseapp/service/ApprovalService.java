@@ -73,7 +73,6 @@ public class ApprovalService {
     }
 
     @Audited(action = AuditLogService.ACTION_EXPENSE_APPROVE, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
-
     public Expense approve(Integer expenseId, LoginUser approver, Integer version, String comment) {
         Expense expense = requirePendingExpenseForApproval(expenseId, approver, version);
         ApprovalRoute currentStep = requireCurrentStep(expense, approver);
