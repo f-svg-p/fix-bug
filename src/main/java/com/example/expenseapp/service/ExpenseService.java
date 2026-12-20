@@ -21,6 +21,7 @@ import com.example.expenseapp.common.Messages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -126,6 +127,23 @@ public class ExpenseService {
         return requireOwnedExpense(expenseId, user.getUserId());
     }
 
+    @Audited(action = AuditLogService.ACTION_EXPENSE_WITHDRAW, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
+    public Expense withdraw(Integer expenseId, LoginUser user, Integer version, String comment) {
+        Expense existing = requireOwnedExpense(expenseId, user.getUserId());
+        if (!existing.getStatus().isPending()) {
+            throw new InvalidExpenseStateException(existing.getStatus(), "expense.operation.withdraw");
+        }
+        assertVersion(existing, version);
+
+        String normalizedComment = normalizeWithdrawComment(comment);
+
+        existing.setStatus(ExpenseStatus.WITHDRAWN);
+        assertUpdated(expenseMapper.updateWithVersion(existing));
+
+        approvalHistoryRecorder.record(expenseId, user.getUserId(), ApprovalAction.WITHDRAW, normalizedComment);
+        return requireOwnedExpense(expenseId, user.getUserId());
+    }
+
     @Audited(action = AuditLogService.ACTION_EXPENSE_UPDATE, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
     public Expense attachReceipt(Integer expenseId, LoginUser user, Integer version, MultipartFile file)
             throws IOException {
@@ -157,6 +175,17 @@ public class ExpenseService {
 
         assertUpdated(expenseMapper.updateById(existing));
         return requireOwnedExpense(expenseId, user.getUserId());
+    }
+
+    private String normalizeWithdrawComment(String comment) {
+        if (!StringUtils.hasText(comment)) {
+            throw new IllegalArgumentException(messages.get("validation.withdraw.comment.required"));
+        }
+        String trimmed = comment.trim();
+        if (trimmed.length() > 500) {
+            throw new IllegalArgumentException(messages.get("validation.comment.max"));
+        }
+        return trimmed;
     }
 
     private Expense requireOwnedExpense(Integer expenseId, Integer userId) {
