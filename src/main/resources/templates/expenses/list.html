@@ -66,7 +66,8 @@
                                 <span class="badge status-badge"
                                       th:classappend="${expense.status.name() == 'DRAFT'} ? 'bg-secondary' :
                                       (${expense.status.name() == 'PENDING'} ? 'bg-warning text-dark' :
-                                      (${expense.status.name() == 'APPROVED'} ? 'bg-success' : 'bg-danger'))"
+                                      (${expense.status.name() == 'APPROVED'} ? 'bg-success' :
+                                      (${expense.status.name() == 'WITHDRAWN'} ? 'bg-info' : 'bg-danger')))"
                                       th:text="#{|expense.status.${expense.status}|}">下書き</span>
                             </td>
                             <td class="amount-cell">

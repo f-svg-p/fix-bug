@@ -31,7 +31,7 @@
                               th:classappend="${expense.status.name() == 'DRAFT'} ? 'bg-secondary' :
                               (${expense.status.name() == 'PENDING'} ? 'bg-warning text-dark' :
                               (${expense.status.name() == 'APPROVED'} ? 'bg-success' : 
-                              (${expense.status.name() == 'WITHDRAWN'} ? 'bg-dark' : 'bg-danger')))"
+                              (${expense.status.name() == 'WITHDRAWN'} ? 'bg-info' : 'bg-danger')))"
                               th:text="#{|expense.status.${expense.status}|}">ステータス</span>
                     </div>
                     <div class="card-body">
@@ -171,11 +171,11 @@
                             <input type="hidden" name="version" th:value="${expense.version}">
                             <div class="mb-3">
                                 <label for="withdraw-comment" class="form-label" th:text="#{expense.withdraw.comment}">取り下げ理由（コメント）</label>
-                                <textarea class="form-control" id="withdraw-comment" name="comment" rows="3" maxlength="500" required></textarea>
+                                <textarea class="form-control" id="withdraw-comment" name="comment" rows="3" maxlength="500"></textarea>
                                 <div class="form-text" th:text="#{expense.withdraw.comment.hint}">取り下げ理由の入力は必須です。</div>
                             </div>
                             <button type="submit" class="btn btn-outline-danger w-100">
-                                <i class="bi bi-x-circle me-1"></i><span th:text="#{expense.withdraw}">取り下げ</span>
+                                <span th:text="#{expense.withdraw}">取り下げ</span>
                             </button>
                         </form>
                     </div>
