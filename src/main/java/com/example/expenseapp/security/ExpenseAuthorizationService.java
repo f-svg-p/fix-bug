@@ -73,6 +73,15 @@ public class ExpenseAuthorizationService {
                 .orElse(false);
     }
 
+    public boolean canWithdraw(Integer expenseId, LoginUser loginUser) {
+        if (expenseId == null || loginUser == null) {
+            return false;
+        }
+        return expenseMapper.findByIdAndUserId(expenseId, loginUser.getUserId())
+            .map(expense -> expense.getStatus() != null && expense.getStatus().isPending())
+            .orElse(false);
+    }
+
     public boolean isRouteMember(Integer expenseId, LoginUser loginUser) {
         if (expenseId == null || loginUser == null || !loginUser.isApprover()) {
             return false;
