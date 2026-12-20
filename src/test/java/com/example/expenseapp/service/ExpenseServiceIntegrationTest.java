@@ -10,6 +10,7 @@ import com.example.expenseapp.service.dto.ExpenseSaveCommand;
 import com.example.expenseapp.support.AbstractMySqlIntegrationTest;
 import com.example.expenseapp.support.AuditLogAssertions;
 import com.example.expenseapp.support.ExpenseTestDataFactory;
+import com.example.expenseapp.entity.ApprovalAction;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
@@ -227,5 +228,118 @@ class ExpenseServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         assertThat(afterDelete.getReceiptImages()).isEmpty();
         assertThat(afterDelete.getVersion()).isEqualTo(attached.getVersion() + 1);
         assertThat(stored).doesNotExist();
+    }
+
+    @Test
+    void withdrawPendingExpenseSucceedsAndRecordsHistoryAndAuditLog() {
+        LoginUser yamada = loginAs("yamada");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("取り下げテスト"));
+        var submitted = submitWithReceipt(yamada, created);
+
+        var withdrawn = expenseService.withdraw(
+            submitted.getExpenseId(), yamada, submitted.getVersion(), "入力ミスの為取り下げ");
+        
+        assertThat(withdrawn.getStatus()).isEqualTo(ExpenseStatus.WITHDRAWN);
+        assertThat(withdrawn.getVersion()).isEqualTo(submitted.getVersion() + 1);
+
+        var histories = withdrawn.getApprovalHistories();
+        assertThat(histories).anySatisfy(h -> {
+            assertThat(h.getAction()).isEqualTo(ApprovalAction.WITHDRAW);
+            assertThat(h.getApproverUserId()).isEqualTo(yamada.getUserId());
+            assertThat(h.getComment()).isEqualTo("入力ミスの為取り下げ");
+        });
+
+        assertThat(AuditLogAssertions.countByAction(
+            jdbcTemplate,
+            AuditLogService.ACTION_EXPENSE_WITHDRAW,
+            withdrawn.getExpenseId())).isEqualTo(1);
+    }
+
+    @Test
+    void withdrawFailsCommentIsBlank() {
+        LoginUser yamada = loginAs("yamada");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("コメント必須テスト"));
+        var submitted = submitWithReceipt(yamada, created);
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+            submitted.getExpenseId(), yamada, submitted.getVersion(), ""))
+            .isInstanceOf(IllegalArgumentException.class);
+        
+        assertThatThrownBy(() -> expenseService.withdraw(
+            submitted.getExpenseId(), yamada, submitted.getVersion(), "  "))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withdrawFailsForOtherUser() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser takahashi = loginAs("takahashi");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("別ユーザーの申請"));
+        var submitted = submitWithReceipt(yamada, created);
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+            submitted.getExpenseId(), takahashi, submitted.getVersion(), "勝手に取り下げ"))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withdrawFailsForApprover() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("承認者は取り下げ不可"));
+        var submitted = submitWithReceipt(yamada, created);
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+            submitted.getExpenseId(), sato, submitted.getVersion(), "承認者による取り下げ"))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withdrawFailsWhenStateIsNotPending() {
+        LoginUser yamada = loginAs("yamada");
+
+        var draft = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("下書き"));
+        assertThatThrownBy(() -> expenseService.withdraw(
+                draft.getExpenseId(), yamada, draft.getVersion(), "取り下げ試行"))
+                .isInstanceOf(InvalidExpenseStateException.class);
+
+        var submitted = submitWithReceipt(yamada, draft);
+        var withdrawn = expenseService.withdraw(
+                submitted.getExpenseId(), yamada, submitted.getVersion(), "1回目");
+        assertThatThrownBy(() -> expenseService.withdraw(
+                withdrawn.getExpenseId(), yamada, withdrawn.getVersion(), "2回目"))
+                .isInstanceOf(InvalidExpenseStateException.class);
+    }
+
+    @Test
+    void withdrawnExpenseCannotBeEditedDeletedOrResubmittedByApplicant() {
+        LoginUser yamada = loginAs("yamada");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("終了状態テスト"));
+        var submitted = submitWithReceipt(yamada, created);
+        var withdrawn = expenseService.withdraw(
+                submitted.getExpenseId(), yamada, submitted.getVersion(), "取り下げ");
+
+        ExpenseSaveCommand update = ExpenseTestDataFactory.sampleCommand("編集試行");
+        update.setVersion(withdrawn.getVersion());
+
+        assertThatThrownBy(() -> expenseService.updateDraft(withdrawn.getExpenseId(), yamada, update))
+                .isInstanceOf(InvalidExpenseStateException.class);
+
+        assertThatThrownBy(() -> expenseService.deleteDraft(withdrawn.getExpenseId(), yamada, withdrawn.getVersion()))
+                .isInstanceOf(InvalidExpenseStateException.class);
+
+        assertThatThrownBy(() -> expenseService.submit(withdrawn.getExpenseId(), yamada, withdrawn.getVersion()))
+                .isInstanceOf(InvalidExpenseStateException.class);
+    }
+
+    @Test
+    void withdrawFailsWhenVersionIsStale() {
+        LoginUser yamada = loginAs("yamada");
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("排他テスト"));
+        var submitted = submitWithReceipt(yamada, created);
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+                submitted.getExpenseId(), yamada, 999, "古いバージョン"))
+                .isInstanceOf(OptimisticLockException.class);
     }
 }
