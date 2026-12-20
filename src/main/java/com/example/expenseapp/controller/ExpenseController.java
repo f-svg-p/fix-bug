@@ -7,6 +7,7 @@ import com.example.expenseapp.security.LoginUser;
 import com.example.expenseapp.service.ExpenseService;
 import com.example.expenseapp.service.MasterDataService;
 import com.example.expenseapp.common.Messages;
+import com.example.expenseapp.security.ExpenseAuthorizationService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+
 import java.io.IOException;
 
 @Controller
@@ -33,15 +35,18 @@ public class ExpenseController {
     private final MasterDataService masterDataService;
     private final ExpenseFormMapper expenseFormMapper;
     private final Messages messages;
+    private final ExpenseAuthorizationService expenseAuthorizationService;
 
     public ExpenseController(
             ExpenseService expenseService,
             MasterDataService masterDataService,
             ExpenseFormMapper expenseFormMapper,
-            Messages messages) {
+            Messages messages,
+            ExpenseAuthorizationService expenseAuthorizationService) {
         this.expenseService = expenseService;
         this.masterDataService = masterDataService;
         this.expenseFormMapper = expenseFormMapper;
+        this.expenseAuthorizationService = expenseAuthorizationService;
         this.messages = messages;
     }
 
@@ -94,6 +99,7 @@ public class ExpenseController {
         var expense = expenseService.getExpenseForOwner(expenseId, loginUser);
         model.addAttribute("expense", expense);
         model.addAttribute("editable", expense.getStatus().isEditable());
+        model.addAttribute("withdrawable", expenseAuthorizationService.canWithdraw(expenseId, loginUser));
         return "expenses/detail";
     }
 
@@ -163,6 +169,25 @@ public class ExpenseController {
             redirectAttributes.addFlashAttribute(
                     "successMessage",
                     messages.get("expense.submit.success"));
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/expenses/" + expenseId;
+    }
+
+    @PostMapping("/{expenseId}/withdraw")
+    @PreAuthorize("@expenseAuthorizationService.canWithdraw(#expenseId, authentication.principal)")
+    public String withdraw(
+            @PathVariable Integer expenseId,
+            @AuthenticationPrincipal LoginUser loginUser,
+            @RequestParam Integer version,
+            @RequestParam(value = "comment", required = false) String comment,
+            RedirectAttributes redirectAttributes) {
+        try {
+            expenseService.withdraw(expenseId, loginUser, version, comment);
+            redirectAttributes.addFlashAttribute(
+                "successMessage",
+                messages.get("expense.withdraw.success"));
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
