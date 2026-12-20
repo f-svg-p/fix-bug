@@ -8,6 +8,7 @@ import com.example.expenseapp.security.LoginUser;
 import com.example.expenseapp.service.dto.ExpenseSaveCommand;
 import com.example.expenseapp.support.AbstractMySqlIntegrationTest;
 import com.example.expenseapp.support.ExpenseTestDataFactory;
+import com.example.expenseapp.exception.InvalidExpenseStateException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -208,5 +209,58 @@ class ApprovalServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         LoginUser yamada = loginAs("yamada");
         assertThatThrownBy(() -> approvalService.findProcessedExpenses(yamada, "yamada"))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void withdrawFailsForRejectedOrApprovedExpense() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+
+        var rejected = approvalService.reject(expenseId, sato, expenseVersion, "差戻し理由");
+        assertThatThrownBy(() -> expenseService.withdraw(
+                expenseId, yamada, rejected.getVersion(), "取り下げ試行"))
+                .isInstanceOf(InvalidExpenseStateException.class);
+
+        var created = expenseService.createDraft(yamada, ExpenseTestDataFactory.sampleCommand("承認済みテスト"));
+        var submitted = submitWithReceipt(yamada, created);
+        var afterFirst = approvalService.approve(submitted.getExpenseId(), sato, submitted.getVersion(), "1次承認");
+        LoginUser suzuki = loginAs("suzuki");
+        var approved = approvalService.approve(submitted.getExpenseId(), suzuki, afterFirst.getVersion(), "最終承認");
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+                approved.getExpenseId(), yamada, approved.getVersion(), "取り下げ試行"))
+                .isInstanceOf(InvalidExpenseStateException.class);
+    }
+
+    @Test
+    void withdrawnExpenseCannotBeApprovedOrRejectedByApprover() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+
+        var withdrawn = expenseService.withdraw(expenseId, yamada, expenseVersion, "取り下げ理由");
+
+        assertThatThrownBy(() -> approvalService.approve(
+                expenseId, sato, withdrawn.getVersion(), "承認試行"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        assertThatThrownBy(() -> approvalService.reject(
+                expenseId, sato, withdrawn.getVersion(), "差戻し試行"))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void withdrawnExpenseIsExcludedFromPendingList() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+
+        assertThat(approvalService.findPendingExpenses(sato, "承認フロー"))
+                .extracting("expenseId")
+                .contains(expenseId);
+
+        expenseService.withdraw(expenseId, yamada, expenseVersion, "取り下げ理由");
+
+        assertThat(approvalService.findPendingExpenses(sato, "承認フロー"))
+                .extracting("expenseId")
+                .doesNotContain(expenseId);
     }
 }
