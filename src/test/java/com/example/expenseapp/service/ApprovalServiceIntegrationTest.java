@@ -9,6 +9,7 @@ import com.example.expenseapp.service.dto.ExpenseSaveCommand;
 import com.example.expenseapp.support.AbstractMySqlIntegrationTest;
 import com.example.expenseapp.support.ExpenseTestDataFactory;
 import com.example.expenseapp.exception.InvalidExpenseStateException;
+import com.example.expenseapp.exception.ExpenseNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -241,11 +242,11 @@ class ApprovalServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
         assertThatThrownBy(() -> approvalService.approve(
                 expenseId, sato, withdrawn.getVersion(), "承認試行"))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(ExpenseNotFoundException.class);
 
         assertThatThrownBy(() -> approvalService.reject(
                 expenseId, sato, withdrawn.getVersion(), "差戻し試行"))
-                .isInstanceOf(AccessDeniedException.class);
+                .isInstanceOf(ExpenseNotFoundException.class);
     }
 
     @Test

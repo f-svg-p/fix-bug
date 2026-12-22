@@ -279,7 +279,7 @@ class ExpenseServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
         assertThatThrownBy(() -> expenseService.withdraw(
             submitted.getExpenseId(), takahashi, submitted.getVersion(), "勝手に取り下げ"))
-            .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(ExpenseNotFoundException.class);
     }
 
     @Test
@@ -291,7 +291,7 @@ class ExpenseServiceIntegrationTest extends AbstractMySqlIntegrationTest {
 
         assertThatThrownBy(() -> expenseService.withdraw(
             submitted.getExpenseId(), sato, submitted.getVersion(), "承認者による取り下げ"))
-            .isInstanceOf(IllegalArgumentException.class);
+            .isInstanceOf(ExpenseNotFoundException.class);
     }
 
     @Test
