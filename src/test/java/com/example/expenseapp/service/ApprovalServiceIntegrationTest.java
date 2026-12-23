@@ -264,4 +264,32 @@ class ApprovalServiceIntegrationTest extends AbstractMySqlIntegrationTest {
                 .extracting("expenseId")
                 .doesNotContain(expenseId);
     }
+
+    @Test
+    void withdrawSucceedsAfterFirstApproval() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+
+        var afterFirst = approvalService.approve(expenseId, sato, expenseVersion, "1次承認");
+
+        var withdrawn = expenseService.withdraw(
+                expenseId, yamada, afterFirst.getVersion(), "1次承認後の取り下げ");
+
+        assertThat(withdrawn.getStatus()).isEqualTo(ExpenseStatus.WITHDRAWN);
+    }
+
+    @Test
+    void withdrawFailsAfterFinalApproval() {
+        LoginUser yamada = loginAs("yamada");
+        LoginUser sato = loginAs("sato");
+
+        var afterFirst = approvalService.approve(expenseId, sato, expenseVersion, "1次承認");
+        LoginUser suzuki = loginAs("suzuki");
+        var approved = approvalService.approve(
+                expenseId, suzuki, afterFirst.getVersion(), "最終承認");
+
+        assertThatThrownBy(() -> expenseService.withdraw(
+                expenseId, yamada, approved.getVersion(), "最終承認後の取り下げ試行"))
+                .isInstanceOf(InvalidExpenseStateException.class);
+    }
 }
