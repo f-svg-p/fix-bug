@@ -10,6 +10,7 @@ import com.example.expenseapp.entity.User;
 import com.example.expenseapp.security.LoginUser;
 import com.example.expenseapp.service.ExpenseService;
 import com.example.expenseapp.service.MasterDataService;
+import com.example.expenseapp.security.ExpenseAuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +47,9 @@ class ExpenseControllerTest {
     @Mock
     private BindingResult bindingResult;
 
+    @Mock
+    private ExpenseAuthorizationService expenseAuthorizationService;
+
     private ExpenseController controller;
 
     @BeforeEach
@@ -54,7 +58,8 @@ class ExpenseControllerTest {
                 expenseService,
                 masterDataService,
                 new ExpenseFormMapper(),
-                messages);
+                messages,
+                expenseAuthorizationService);
     }
 
     @Test

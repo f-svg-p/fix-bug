@@ -30,7 +30,8 @@
                         <span class="badge status-badge"
                               th:classappend="${expense.status.name() == 'DRAFT'} ? 'bg-secondary' :
                               (${expense.status.name() == 'PENDING'} ? 'bg-warning text-dark' :
-                              (${expense.status.name() == 'APPROVED'} ? 'bg-success' : 'bg-danger'))"
+                              (${expense.status.name() == 'APPROVED'} ? 'bg-success' : 
+                              (${expense.status.name() == 'WITHDRAWN'} ? 'bg-info' : 'bg-danger')))"
                               th:text="#{|expense.status.${expense.status}|}">ステータス</span>
                     </div>
                     <div class="card-body">
@@ -156,6 +157,25 @@
                             <input type="hidden" name="version" th:value="${expense.version}">
                             <button type="submit" class="btn btn-outline-danger w-100">
                                 <i class="bi bi-trash me-1"></i><span th:text="#{common.delete}">削除</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card app-card mb-4" th:if="${withdrawable}">
+                    <div class="card-header" th:text="#{expense.withdraw}">取り下げ</div>
+                    <div class="card-body">
+                        <form th:action="@{/expenses/{id}/withdraw(id=${expense.expenseId})}" method="post"
+                              onsubmit="return confirm('申請を取り下げますか？取り下げ後は編集・再申請できません。');">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="version" th:value="${expense.version}">
+                            <div class="mb-3">
+                                <label for="withdraw-comment" class="form-label" th:text="#{expense.withdraw.comment}">取り下げ理由（コメント）</label>
+                                <textarea class="form-control" id="withdraw-comment" name="comment" rows="3" maxlength="500"></textarea>
+                                <div class="form-text" th:text="#{expense.withdraw.comment.hint}">取り下げ理由の入力は必須です。</div>
+                            </div>
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                <span th:text="#{expense.withdraw}">取り下げ</span>
                             </button>
                         </form>
                     </div>
